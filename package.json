@@ -1,0 +1,53 @@
+{
+  "name": "amc-remotelink-mcp",
+  "version": "0.1.0",
+  "description": "Local approval console + MCP tools for AI agents to run SSH commands, control browsers and share files after human approval.",
+  "license": "MIT",
+  "author": "HTTPCL",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HTTPCL/AMC-RemoteLink-MCP.git"
+  },
+  "bugs": {
+    "url": "https://github.com/HTTPCL/AMC-RemoteLink-MCP/issues"
+  },
+  "homepage": "https://github.com/HTTPCL/AMC-RemoteLink-MCP#readme",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "approval",
+    "ssh",
+    "remote-execution",
+    "browser-automation",
+    "ai-agent"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "amc-remotelink": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "web",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --import tsx --test --test-timeout=30000 \"test/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "dev": "node --import tsx src/index.ts",
+    "relay": "node dist/relay/gateway-server.js",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1"
+  }
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AMC RemoteLink MCP · 审批台</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <span class="brand">AMC RemoteLink MCP</span>
+      <span id="conn" class="conn pending" role="status">连接中…</span>
+      <div class="search-box">
+        <input id="search" type="search" autocomplete="off" aria-label="搜索审批与历史" placeholder="搜索标题、命令、目标、输出…（/ 聚焦，Esc 清空）" />
+        <button id="search-clear" type="button" class="search-clear" title="清空搜索" aria-label="清空搜索">×</button>
+      </div>
+      <span id="search-summary" class="search-summary" aria-live="polite"></span>
+      <a class="link" href="/settings.html">设置</a>
+    </header>
+    <main class="layout">
+      <aside id="queue" class="queue" aria-label="审批队列"></aside>
+      <section id="detail" class="detail-pane" aria-label="审批详情">
+        <div id="detail-find" class="detail-find" hidden>
+          <input id="detail-find-input" type="search" autocomplete="off" aria-label="在当前详情中查找" placeholder="在当前详情中查找（Enter 下一处）…" />
+          <span id="detail-find-count" class="detail-find-count" aria-live="polite"></span>
+          <button type="button" id="detail-find-prev" class="btn-mini" title="上一处（Shift+Enter）">↑</button>
+          <button type="button" id="detail-find-next" class="btn-mini" title="下一处（Enter）">↓</button>
+          <button type="button" id="detail-find-close" class="btn-mini" title="关闭查找（Esc）">×</button>
+        </div>
+        <div id="detail-body">
+          <p class="empty">选择左侧条目查看详情</p>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
