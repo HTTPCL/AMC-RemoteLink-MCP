@@ -22,7 +22,6 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -42,6 +41,8 @@ import java.util.concurrent.Executors;
 /** 主界面：待审批 / 历史 / 设置 三个标签页，实时通过 SSE 刷新。 */
 public class MainActivity extends AppCompatActivity implements SseManager.Listener {
     private static final int REQ_NOTIFICATIONS = 1001;
+    /** 同一次进程内只弹一次「通知权限未开启」引导，避免每次回到前台都打扰。 */
+    private static boolean notificationDialogShown = false;
 
     private App app;
     private Prefs prefs;
@@ -233,19 +234,30 @@ public class MainActivity extends AppCompatActivity implements SseManager.Listen
     }
 
     private void maybeRequestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                && !prefs.notificationsAsked()) {
+        if (Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        if (!prefs.notificationsAsked()) {
             prefs.markNotificationsAsked();
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
+            return;
+        }
+        // 之前询问过但仍未授权（被拒绝或关闭）：给一次明确的开启引导，不能静默失效。
+        if (!notificationDialogShown && !isFinishing()) {
+            notificationDialogShown = true;
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle("通知权限未开启")
+                    .setMessage("没有通知权限，待审批提醒不会弹出。请在系统设置中允许 AMC RemoteLink 发送通知。")
+                    .setNegativeButton("稍后", null)
+                    .setPositiveButton("去开启", (dialog, which) -> KeepAliveHelper.openNotificationSettings(this))
+                    .show();
         }
     }
 
     private void startAlertService() {
-        try {
-            ContextCompat.startForegroundService(this, new Intent(this, AlertService.class));
-        } catch (Exception ignored) {
-        }
+        AlertService.start(this);
+        KeepAliveScheduler.schedule(this);
     }
 
     private void selectTab(int index) {

@@ -57,6 +57,7 @@ public class App extends Application {
     public void logoutLocal() {
         sse.stop();
         prefs.clearAuth();
+        KeepAliveScheduler.cancel(this);
         try {
             stopService(new Intent(this, AlertService.class));
         } catch (Exception ignored) {

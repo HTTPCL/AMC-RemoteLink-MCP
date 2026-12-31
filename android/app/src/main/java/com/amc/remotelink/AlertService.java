@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
@@ -12,6 +13,7 @@ import android.os.IBinder;
 import android.os.Looper;
 
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -28,6 +30,7 @@ import java.util.concurrent.Executors;
 /** 前台服务：保持 SSE 连接，收到审批事件时发系统通知提醒。 */
 public class AlertService extends Service implements SseManager.Listener {
     private static final int STATUS_NOTIFY_ID = 100;
+    private static volatile boolean running = false;
 
     private NotificationManager nm;
     private ExecutorService io;
@@ -39,13 +42,30 @@ public class AlertService extends Service implements SseManager.Listener {
     private int nextNotifyId = 1000;
     private final Map<String, Integer> itemNotifyIds = new HashMap<>();
 
+    public static boolean isRunning() {
+        return running;
+    }
+
+    /** 从 Activity / 广播接收器安全拉起前台提醒服务（后台受限时静默失败）。 */
+    public static void start(Context context) {
+        try {
+            ContextCompat.startForegroundService(context, new Intent(context, AlertService.class));
+        } catch (Exception ignored) {
+        }
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
         nm = getSystemService(NotificationManager.class);
         io = Executors.newSingleThreadExecutor();
         main = new Handler(Looper.getMainLooper());
-        startForegroundWithStatus(statusText());
+        if (!startForegroundWithStatus(statusText())) {
+            stopSelf();
+            return;
+        }
+        running = true;
+        KeepAliveScheduler.schedule(this);
         App app = App.get();
         app.sse().addListener(this);
         app.sse().start();
@@ -56,17 +76,31 @@ public class AlertService extends Service implements SseManager.Listener {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (!App.get().prefs().isPaired()) {
+        if (!running || !App.get().prefs().isPaired()) {
             stopSelf();
             return START_NOT_STICKY;
         }
-        startForegroundWithStatus(statusText());
+        if (!startForegroundWithStatus(statusText())) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        KeepAliveScheduler.schedule(this);
         App.get().sse().start();
         return START_STICKY;
     }
 
     @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        super.onTaskRemoved(rootIntent);
+        // 用户从多任务里划掉应用后尝试尽快把提醒服务拉回来。
+        if (App.get().prefs().isPaired()) {
+            KeepAliveScheduler.scheduleRestartSoon(this);
+        }
+    }
+
+    @Override
     public void onDestroy() {
+        running = false;
         destroyed = true;
         App.get().sse().removeListener(this);
         cancelAllAlerts();
@@ -112,12 +146,17 @@ public class AlertService extends Service implements SseManager.Listener {
                 .build();
     }
 
-    private void startForegroundWithStatus(String text) {
-        Notification notification = buildStatusNotification(text);
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(STATUS_NOTIFY_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
-            startForeground(STATUS_NOTIFY_ID, notification);
+    private boolean startForegroundWithStatus(String text) {
+        try {
+            Notification notification = buildStatusNotification(text);
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(STATUS_NOTIFY_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(STATUS_NOTIFY_ID, notification);
+            }
+            return true;
+        } catch (Exception error) {
+            return false;
         }
     }
 

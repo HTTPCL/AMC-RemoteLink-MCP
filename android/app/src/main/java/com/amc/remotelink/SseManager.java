@@ -78,10 +78,15 @@ public class SseManager {
     }
 
     public synchronized void start() {
-        if (running || !prefs.isPaired()) {
+        if (!prefs.isPaired()) {
+            return;
+        }
+        // 线程异常退出时 running 可能仍为 true，这里以线程实际存活为准，允许重新拉起。
+        if (running && thread != null && thread.isAlive()) {
             return;
         }
         running = true;
+        connected = false;
         startedAt = SystemClock.elapsedRealtime();
         registerNetworkCallback();
         final int gen = ++generation;
